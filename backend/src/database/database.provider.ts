@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-// import * as schema from './schema.js';
+import * as schema from './schema/index.js';
 
 export const DATABASE = Symbol('DATABASE');
 export const DATABASE_POOL = Symbol('DATABASE_POOL');
@@ -24,7 +24,7 @@ export const databaseProvider = {
   provide: DATABASE,
   inject: [DATABASE_POOL],
   useFactory: (pool: Pool) => {
-    return drizzle(pool, );
+    return drizzle(pool, { schema });
   },
 };
 
