@@ -16,4 +16,8 @@ export const envValidationSchema = Joi.object({
   JWT_ACCESS_SECRET: Joi.string().min(32).required(),
 
   JWT_ACCESS_TTL: Joi.number().integer().positive().default(900),
+
+  JWT_ISSUER: Joi.string().required(),
+
+  JWT_AUDIENCE: Joi.string().required(),
 });
