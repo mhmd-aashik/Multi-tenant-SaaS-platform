@@ -12,4 +12,8 @@ export const envValidationSchema = Joi.object({
   REDIS_URL: Joi.string().uri().required(),
 
   FRONTEND_URL: Joi.string().uri().default('http://localhost:3000'),
+
+  JWT_ACCESS_SECRET: Joi.string().min(32).required(),
+
+  JWT_ACCESS_TTL: Joi.number().integer().positive().default(900),
 });
