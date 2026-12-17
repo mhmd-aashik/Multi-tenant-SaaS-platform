@@ -8,6 +8,13 @@
       "when": 1797449859685,
       "tag": "0000_pale_doorman",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797504518566,
+      "tag": "0001_thankful_stone_men",
+      "breakpoints": true
     }
   ]
 }
