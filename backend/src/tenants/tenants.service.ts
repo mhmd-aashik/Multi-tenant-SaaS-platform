@@ -8,9 +8,10 @@ import { eq } from 'drizzle-orm';
 
 import { DATABASE } from '../database/database.provider.js';
 import type { Database } from '../database/database.provider.js';
-import { tenants, memberships } from '../database/schema/index.js';
+import { tenants, memberships, users } from '../database/schema/index.js';
 
 import { CreateTenantDto } from './dto/create-tenant.dto.js';
+import { AddMemberDto } from './dto/add-member.dto.js';
 
 @Injectable()
 export class TenantsService {
@@ -76,5 +77,58 @@ export class TenantsService {
     }
 
     return tenant;
+  }
+
+  async findMembers(tenantId: string) {
+    return this.db
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        role: memberships.role,
+        joinedAt: memberships.createdAt,
+      })
+      .from(memberships)
+      .innerJoin(users, eq(memberships.userId, users.id))
+      .where(eq(memberships.tenantId, tenantId));
+  }
+
+  async addMember(tenantId: string, dto: AddMemberDto) {
+    const [user] = await this.db
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+      })
+      .from(users)
+      .where(eq(users.email, dto.email))
+      .limit(1);
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // The database constraint prevents concurrent duplicate memberships.
+    const [membership] = await this.db
+      .insert(memberships)
+      .values({
+        tenantId,
+        userId: user.id,
+        role: 'member',
+      })
+      .onConflictDoNothing({
+        target: [memberships.userId, memberships.tenantId],
+      })
+      .returning();
+
+    if (!membership) {
+      throw new ConflictException('User is already a tenant member');
+    }
+
+    return {
+      ...user,
+      role: membership.role,
+      joinedAt: membership.createdAt,
+    };
   }
 }

@@ -18,6 +18,9 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { CurrentTenant } from './decorators/current-tenant.decorator.js';
 import { TenantGuard } from './guards/tenant.guard.js';
 import type { TenantContext } from './interfaces/tenant-context.interface.js';
+import { Roles } from './decorators/roles.decorator.js';
+import { RolesGuard } from './guards/roles.guard.js';
+import { AddMemberDto } from './dto/add-member.dto.js';
 
 @ApiTags('Tenants')
 @ApiBearerAuth()
@@ -59,5 +62,39 @@ export class TenantsController {
       ...tenant,
       role: context.role,
     };
+  }
+
+  @Get('members')
+  @UseGuards(TenantGuard, RolesGuard)
+  @Roles('owner', 'admin', 'member')
+  @ApiHeader({
+    name: 'X-Tenant-ID',
+    required: true,
+  })
+  @ApiOperation({
+    summary: 'List tenant members',
+  })
+  findMembers(@CurrentTenant('tenantId') tenantId: string) {
+    return this.tenantsService.findMembers(tenantId);
+  }
+
+  @Post('members')
+  @UseGuards(TenantGuard, RolesGuard)
+  @Roles('owner', 'admin')
+  @ApiHeader({
+    name: 'X-Tenant-ID',
+    required: true,
+  })
+  @ApiOperation({
+    summary: 'Add a tenant member',
+  })
+  @ApiForbiddenResponse({
+    description: 'Insufficient permissions',
+  })
+  addMember(
+    @CurrentTenant('tenantId') tenantId: string,
+    @Body() dto: AddMemberDto,
+  ) {
+    return this.tenantsService.addMember(tenantId, dto);
   }
 }
