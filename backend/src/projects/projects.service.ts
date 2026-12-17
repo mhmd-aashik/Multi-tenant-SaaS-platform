@@ -1,19 +1,24 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 import { and, eq, desc } from 'drizzle-orm';
 
 import { DATABASE } from '../database/database.provider.js';
 import type { Database } from '../database/database.provider.js';
-import { projects } from '../database/schema/index.js';
+import { Project, projects } from '../database/schema/index.js';
 
 import { CreateProjectDto } from './dto/create-project.dto.js';
 import { UpdateProjectDto } from './dto/update-project.dto.js';
+import { RedisService } from '../redis/redis.service.js';
+import { CacheKeys } from '../redis/utils/cache-keys.js';
 
 @Injectable()
 export class ProjectsService {
+  private readonly logger = new Logger(ProjectsService.name);
+
   constructor(
     @Inject(DATABASE)
     private readonly db: Database,
+    private readonly redis: RedisService,
   ) {}
 
   async create(tenantId: string, dto: CreateProjectDto) {
@@ -26,15 +31,33 @@ export class ProjectsService {
       })
       .returning();
 
+    await this.invalidateCache(tenantId);
+
     return project;
   }
 
   async findAll(tenantId: string) {
-    return this.db
+    const key = CacheKeys.projects(tenantId);
+
+    const cached = await this.redis.get<Project[]>(key);
+
+    if (cached !== null) {
+      this.logger.log(`CACHE HIT: ${key}`);
+
+      return cached;
+    }
+
+    this.logger.log(`CACHE MISS: ${key}`);
+
+    const result = await this.db
       .select()
       .from(projects)
       .where(eq(projects.tenantId, tenantId))
       .orderBy(desc(projects.createdAt));
+
+    await this.redis.set(key, result, 60);
+
+    return result;
   }
 
   async findOne(tenantId: string, projectId: string) {
@@ -66,6 +89,8 @@ export class ProjectsService {
       throw new NotFoundException('Project not found');
     }
 
+    await this.invalidateCache(tenantId);
+
     return project;
   }
 
@@ -78,5 +103,11 @@ export class ProjectsService {
     if (!project) {
       throw new NotFoundException('Project not found');
     }
+
+    await this.invalidateCache(tenantId);
+  }
+
+  private async invalidateCache(tenantId: string) {
+    await this.redis.del(CacheKeys.projects(tenantId));
   }
 }
