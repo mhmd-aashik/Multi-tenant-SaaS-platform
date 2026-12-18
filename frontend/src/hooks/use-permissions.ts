@@ -1,37 +1,29 @@
-import type { TenantRole } from "@/types/tenant";
+'use client';
 
-export type Permission =
-  | "members:read"
-  | "members:create"
-  | "projects:read"
-  | "projects:create"
-  | "projects:update"
-  | "projects:delete";
+import { useTenants } from '@/features/tenants/tenant.hooks';
+import { useTenantStore } from '@/stores/tenant.store';
 
-const permissions: Record<TenantRole, Permission[]> = {
-  owner: [
-    "members:read",
-    "members:create",
-    "projects:read",
-    "projects:create",
-    "projects:update",
-    "projects:delete",
-  ],
+import {
+  hasPermission,
+  type Permission,
+} from '@/lib/permissions';
 
-  admin: [
-    "members:read",
-    "members:create",
-    "projects:read",
-    "projects:create",
-    "projects:update",
-  ],
+export function usePermissions() {
+  const tenantId = useTenantStore(
+    (state) => state.activeTenantId,
+  );
 
-  member: ["members:read", "projects:read"],
-};
+  const { data: tenants } = useTenants();
 
-export function hasPermission(
-  role: TenantRole | undefined,
-  permission: Permission,
-): boolean {
-  return role ? permissions[role].includes(permission) : false;
+  const tenant = tenants?.find(
+    (item) => item.id === tenantId,
+  );
+
+  const role = tenant?.role;
+
+  return {
+    role,
+    can: (permission: Permission) =>
+      hasPermission(role, permission),
+  };
 }
