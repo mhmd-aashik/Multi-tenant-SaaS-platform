@@ -31,6 +31,10 @@ export function useMe() {
     queryKey: ["auth", "me"],
     queryFn: getMe,
     retry: false,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
 }
 
